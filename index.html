@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기체의 성질 · 콩글리시 탐정단</title>
+<style>
+  :root{
+    --bg1:#0f1b3d; --bg2:#1d2f6b; --ink:#fff7e0; --gold:#ffc83d;
+    --pink:#ff6b8b; --mint:#4be3b5; --card:rgba(255,255,255,.08);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:var(--bg1);color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+  #stage{position:fixed;inset:0;background:radial-gradient(ellipse at 20% 10%,var(--bg2),var(--bg1) 70%)}
+  .slide{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:6vh 8vw 10vh;text-align:center;opacity:0;visibility:hidden;transform:translateX(4vw);
+    transition:opacity .45s ease,transform .45s ease,visibility 0s .45s}
+  .slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .45s ease,transform .45s ease}
+  .slide.past{transform:translateX(-4vw)}
+
+  .tag{font-size:2.4vh;letter-spacing:.3em;color:var(--gold);font-weight:700;margin-bottom:3vh}
+  h1{font-size:11vh;line-height:1.15;font-weight:900}
+  h1 em{font-style:normal;color:var(--gold)}
+  .sub{font-size:3.6vh;margin-top:4vh;opacity:.85}
+  .big-icon{font-size:20vh;margin-bottom:2vh;filter:drop-shadow(0 1vh 2vh rgba(0,0,0,.4))}
+
+  .case-no{font-size:3vh;color:var(--gold);font-weight:800;letter-spacing:.2em;margin-bottom:4vh}
+  .kor{font-size:22vh;font-weight:900;line-height:1.1;color:var(--ink)}
+  .arrow{font-size:9vh;color:var(--gold);margin:2vh 0}
+  .eng{font-size:13vh;font-weight:900;color:var(--mint);line-height:1.15}
+  .eng small{display:block;font-size:.5em;color:#b9ffe9;margin-top:.15em;font-weight:700}
+  .hint{margin-top:4vh;font-size:3vh;opacity:.7}
+
+  /* ===== 입장 화면 ===== */
+  .entry .big-icon{font-size:13vh;margin-bottom:1vh}
+  .entry .tag{margin-bottom:1.5vh}
+  .entry h1{font-size:8.5vh}
+  #entryForm{display:flex;flex-direction:column;align-items:center;gap:2.4vh;margin-top:3.5vh}
+  .fields{display:flex;gap:2vw;align-items:flex-end}
+  .field{display:flex;flex-direction:column;align-items:flex-start;gap:1vh;font-size:2.6vh;font-weight:800;color:var(--gold)}
+  .field input{font:inherit;font-size:5vh;font-weight:800;color:var(--ink);background:rgba(255,255,255,.1);
+    border:.4vh solid rgba(255,255,255,.3);border-radius:2vh;padding:1.3vh 1.2vw;outline:none;text-align:center}
+  .field input::placeholder{color:rgba(255,247,224,.35);font-weight:600}
+  .field input:focus{border-color:var(--gold);background:rgba(255,255,255,.16)}
+  #inNo{width:14vw}
+  #inName{width:30vw}
+  #entryErr{min-height:3.6vh;font-size:3vh;color:var(--pink);font-weight:700}
+  .go{font:inherit;font-size:4vh;font-weight:900;color:#1a1a1a;background:var(--gold);border:none;border-radius:6vh;
+    padding:1.8vh 5vw;cursor:pointer;box-shadow:0 1vh 0 #b88a00;transition:transform .1s,box-shadow .1s}
+  .go:active{transform:translateY(.8vh);box-shadow:0 .2vh 0 #b88a00}
+  .shake{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-1.2vw)}40%{transform:translateX(1.2vw)}60%{transform:translateX(-.8vw)}80%{transform:translateX(.8vw)}}
+  #who{position:fixed;top:2vh;left:2vw;z-index:6;font:inherit;font-size:2.4vh;font-weight:800;color:var(--ink);
+    background:rgba(255,255,255,.12);border:none;border-radius:3vh;padding:.8vh 1.4vw;cursor:pointer}
+  #who:hover{background:rgba(255,255,255,.25)}
+  #who[hidden]{display:none}
+
+  /* ===== 기체의 성질 인트로 ===== */
+  .intro{padding:3.5vh 6vw 9vh}
+  .intro .tag{margin-bottom:1.2vh}
+  .intro h1{font-size:7.5vh;margin-bottom:2vh}
+  .gas-row{display:flex;gap:2vw;align-items:stretch;width:100%;max-width:92vw;height:42vh}
+  #gasCanvas{flex:1;min-width:0;height:100%;display:block;border-radius:2vh;
+    background:rgba(0,0,0,.2);border:.3vh solid rgba(255,255,255,.12)}
+  .gauges{display:flex;gap:1.4vw;width:13vw;flex:none}
+  .gauge{flex:1;display:flex;flex-direction:column;align-items:center}
+  .gauge .track{flex:1;width:100%;position:relative;background:rgba(255,255,255,.1);
+    border-radius:2vh;overflow:hidden;border:.3vh solid rgba(255,255,255,.15)}
+  .gauge .fill{position:absolute;left:0;right:0;bottom:0;height:20%}
+  #barP{background:linear-gradient(0deg,var(--gold),var(--pink))}
+  #barT{background:linear-gradient(0deg,#5aa8ff,#ff6a3d)}
+  .gauge label{font-size:2.4vh;margin-top:1vh;font-weight:800}
+  #gasCap{margin-top:2vh;min-height:14vh}
+  #gasCapTitle{font-size:6vh;font-weight:900;color:var(--gold);line-height:1.2}
+  #gasCapDesc{font-size:3.4vh;margin-top:.8vh;opacity:.92}
+  .pop{animation:pop .5s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(1.5vh)}to{opacity:1;transform:none}}
+  #gasChips{display:flex;gap:1vw;margin-top:1.2vh;justify-content:center}
+  #gasChips span{font-size:2.3vh;padding:.8vh 1.4vw;border-radius:3vh;background:rgba(255,255,255,.1);
+    opacity:.55;font-weight:700;transition:all .3s}
+  #gasChips span.on{background:var(--gold);color:#1a1a1a;opacity:1}
+
+  /* ===== 퀴즈 ===== */
+  .quiz-title{font-size:6vh;font-weight:900;margin-bottom:.8vh}
+  .quiz-title em{font-style:normal;color:var(--gold)}
+  .quiz-q{font-size:3vh;opacity:.85;margin-bottom:2.5vh}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:2vw;width:100%;max-width:92vw}
+  .qcard{position:relative;background:var(--card);border:.4vh solid rgba(255,255,255,.18);border-radius:2.4vh;
+    padding:3vh 1vw 2.4vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:34vh;
+    transition:border-color .4s}
+  .qnum{font-size:2.6vh;color:var(--gold);font-weight:800;margin-bottom:1vh}
+  .qkor{font-size:5.4vh;font-weight:900;line-height:1.2;margin-bottom:2vh}
+  .qin{font:inherit;width:100%;font-size:3.2vh;font-weight:800;color:var(--ink);text-align:center;
+    background:rgba(255,255,255,.1);border:.35vh solid rgba(255,255,255,.3);border-radius:1.6vh;padding:1.2vh .6vw;outline:none}
+  .qin::placeholder{color:rgba(255,247,224,.35);font-weight:600;font-size:.7em}
+  .qin:focus{border-color:var(--gold);background:rgba(255,255,255,.16)}
+  .qin.empty{border-color:var(--pink)}
+  .qin.locked{opacity:.75;background:rgba(255,255,255,.04)}
+  .qmark{position:absolute;top:1.2vh;right:.9vw;font-size:3.6vh;opacity:0;transition:opacity .4s}
+  .qans{font-size:3.6vh;font-weight:900;color:var(--mint);margin-top:2vh;line-height:1.3;min-height:2.6em;
+    opacity:0;transform:scale(.7);transition:opacity .5s,transform .5s cubic-bezier(.2,1.6,.4,1)}
+  .revealed .qans{opacity:1;transform:none}
+  .revealed .qmark{opacity:1}
+  .revealed .qcard:nth-child(1) .qans{transition-delay:.0s}
+  .revealed .qcard:nth-child(2) .qans{transition-delay:.25s}
+  .revealed .qcard:nth-child(3) .qans{transition-delay:.5s}
+  .revealed .qcard:nth-child(4) .qans{transition-delay:.75s}
+  .revealed .qcard:nth-child(5) .qans{transition-delay:1s}
+  .revealed .qcard.ok{border-color:var(--mint)}
+  .revealed .qcard.no{border-color:var(--pink)}
+  .qactions{display:flex;gap:2vw;margin-top:3vh}
+  .qbtn{font:inherit;font-size:3.6vh;font-weight:900;color:#1a1a1a;border:none;border-radius:6vh;
+    padding:1.7vh 4vw;cursor:pointer;transition:transform .1s,box-shadow .1s,opacity .2s}
+  #submitBtn{background:var(--mint);box-shadow:0 1vh 0 #1f9c78}
+  #revealBtn{background:var(--gold);box-shadow:0 1vh 0 #b88a00}
+  .qbtn:active:not(:disabled){transform:translateY(.8vh);box-shadow:none}
+  .qbtn:disabled{opacity:.35;cursor:not-allowed}
+  .qbtn:focus-visible{outline:.6vh solid #fff}
+  #quizStatus{margin-top:2.2vh;min-height:4vh;font-size:3vh;font-weight:700;opacity:.9}
+  #quizStatus.ok{color:var(--mint)}
+  #quizStatus.err{color:var(--pink)}
+
+  /* 마무리 */
+  .recap{display:grid;grid-template-columns:auto auto auto;gap:2.2vh 2vw;align-items:center;font-size:4.6vh;font-weight:800;margin-top:3vh}
+  .recap .k{text-align:right}.recap .a{color:var(--gold)}.recap .e{text-align:left;color:var(--mint)}
+
+  /* 하단 UI */
+  #bar{position:fixed;left:0;right:0;bottom:0;height:8vh;display:flex;align-items:center;justify-content:space-between;
+    padding:0 3vw;background:linear-gradient(transparent,rgba(0,0,0,.35));z-index:5}
+  .nav{font:inherit;font-size:3vh;color:var(--ink);background:rgba(255,255,255,.12);border:none;border-radius:3vh;
+    padding:1vh 2.2vw;cursor:pointer}
+  .nav:hover{background:rgba(255,255,255,.25)}
+  .nav:disabled{opacity:.25;cursor:default}
+  #dots{display:flex;gap:1.1vh}
+  .dot{width:1.5vh;height:1.5vh;border-radius:50%;background:rgba(255,255,255,.3);transition:all .3s}
+  .dot.on{background:var(--gold);width:4vh;border-radius:1vh}
+  #fs{position:fixed;top:2vh;right:2vw;z-index:6;font-size:2.4vh;opacity:.5;background:none;border:none;color:var(--ink);cursor:pointer}
+  #fs:hover{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- ============ 설정 (선생님이 채우는 곳) ============ -->
+<script>
+  // Code.gs를 웹 앱으로 배포했을 때 나오는 URL을 아래 따옴표 안에 붙여넣으세요.
+  // 예) 'https://script.google.com/macros/s/AKfy.../exec'
+  var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyu2XIc_umXILbuQ4jmY47ZC62Hr5nRTZcEO8maA-rGmOq8FEubPP9bNXtlHMz-yLJP/exec';
+</script>
+
+<div id="stage">
+
+  <!-- 0 입장 -->
+  <section class="slide entry" id="entrySlide">
+    <div class="big-icon">🕵️</div>
+    <div class="tag">WELCOME · 입장</div>
+    <h1>탐정단 <em>입장!</em></h1>
+    <form id="entryForm" autocomplete="off" novalidate>
+      <div class="fields">
+        <label class="field">번호
+          <input id="inNo" type="text" inputmode="numeric" maxlength="6" placeholder="예: 7" autocomplete="off">
+        </label>
+        <label class="field">이름
+          <input id="inName" type="text" maxlength="20" placeholder="이름" autocomplete="off">
+        </label>
+      </div>
+      <div id="entryErr"></div>
+      <button type="submit" class="go" id="goBtn">입장하기 🚪</button>
+    </form>
+  </section>
+
+  <!-- 1 기체의 성질 인트로 (모션 그래픽) -->
+  <section class="slide intro" id="gasSlide">
+    <div class="tag">SCIENCE · 과학</div>
+    <h1>💨 기체의 <em>성질</em></h1>
+    <div class="gas-row">
+      <canvas id="gasCanvas"></canvas>
+      <div class="gauges">
+        <div class="gauge"><div class="track"><div class="fill" id="barP"></div></div><label>압력</label></div>
+        <div class="gauge"><div class="track"><div class="fill" id="barT"></div></div><label>온도</label></div>
+      </div>
+    </div>
+    <div id="gasCap">
+      <div id="gasCapTitle"></div>
+      <div id="gasCapDesc"></div>
+    </div>
+    <div id="gasChips">
+      <span>움직임</span><span>퍼짐</span><span>압축</span><span>온도</span><span>확산</span>
+    </div>
+  </section>
+
+  <!-- 2 표지 -->
+  <section class="slide">
+    <div class="big-icon">🔍</div>
+    <div class="tag">ENGLISH · 영어</div>
+    <h1>콩글리시 <em>탐정단</em></h1>
+    <p class="sub">우리말로 쓰는 영어 표현, 원어민은 뭐라고 할까요?</p>
+    <p class="hint">→ 키 · 화면 클릭 · 스페이스바로 넘겨요</p>
+  </section>
+
+  <!-- 3~7 사건 -->
+  <section class="slide">
+    <div class="case-no">CASE 1</div>
+    <div class="kor">핸드폰</div>
+    <div class="arrow">▼</div>
+    <div class="eng">cell phone<small>mobile phone</small></div>
+  </section>
+
+  <section class="slide">
+    <div class="case-no">CASE 2</div>
+    <div class="kor">노트북</div>
+    <div class="arrow">▼</div>
+    <div class="eng">laptop</div>
+  </section>
+
+  <section class="slide">
+    <div class="case-no">CASE 3</div>
+    <div class="kor">셀카</div>
+    <div class="arrow">▼</div>
+    <div class="eng">selfie</div>
+  </section>
+
+  <section class="slide">
+    <div class="case-no">CASE 4</div>
+    <div class="kor">아이쇼핑</div>
+    <div class="arrow">▼</div>
+    <div class="eng">window shopping</div>
+  </section>
+
+  <section class="slide">
+    <div class="case-no">CASE 5</div>
+    <div class="kor">파이팅!</div>
+    <div class="arrow">▼</div>
+    <div class="eng">You can do it!<small>Go for it!</small></div>
+  </section>
+
+  <!-- 8 퀴즈 -->
+  <section class="slide" id="quizSlide">
+    <div class="quiz-title">🕵️ <em>퀴즈</em> 타임!</div>
+    <div class="quiz-q">우리말로 쓰는 영어 표현, 원어민이 쓰는 말을 영어로 써 보세요</div>
+    <div class="grid" id="grid">
+      <div class="qcard"><div class="qmark"></div><div class="qnum">1</div><div class="qkor">핸드폰</div>
+        <input class="qin" type="text" maxlength="60" placeholder="영어로 쓰기" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="1번 답">
+        <div class="qans">cell phone /<br>mobile phone</div></div>
+      <div class="qcard"><div class="qmark"></div><div class="qnum">2</div><div class="qkor">노트북</div>
+        <input class="qin" type="text" maxlength="60" placeholder="영어로 쓰기" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="2번 답">
+        <div class="qans">laptop</div></div>
+      <div class="qcard"><div class="qmark"></div><div class="qnum">3</div><div class="qkor">셀카</div>
+        <input class="qin" type="text" maxlength="60" placeholder="영어로 쓰기" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="3번 답">
+        <div class="qans">selfie</div></div>
+      <div class="qcard"><div class="qmark"></div><div class="qnum">4</div><div class="qkor">아이쇼핑</div>
+        <input class="qin" type="text" maxlength="60" placeholder="영어로 쓰기" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="4번 답">
+        <div class="qans">window<br>shopping</div></div>
+      <div class="qcard"><div class="qmark"></div><div class="qnum">5</div><div class="qkor">파이팅!</div>
+        <input class="qin" type="text" maxlength="60" placeholder="영어로 쓰기" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="5번 답">
+        <div class="qans">You can do it! /<br>Go for it!</div></div>
+    </div>
+    <div class="qactions">
+      <button class="qbtn" id="submitBtn" type="button">답안 제출 📨</button>
+      <button class="qbtn" id="revealBtn" type="button" disabled>정답 공개 🎉</button>
+    </div>
+    <div id="quizStatus"></div>
+  </section>
+
+  <!-- 9 마무리 -->
+  <section class="slide">
+    <div class="tag">CASE CLOSED</div>
+    <h1>사건 <em>해결!</em></h1>
+    <div class="recap">
+      <div class="k">핸드폰</div><div class="a">→</div><div class="e">cell phone / mobile phone</div>
+      <div class="k">노트북</div><div class="a">→</div><div class="e">laptop</div>
+      <div class="k">셀카</div><div class="a">→</div><div class="e">selfie</div>
+      <div class="k">아이쇼핑</div><div class="a">→</div><div class="e">window shopping</div>
+      <div class="k">파이팅!</div><div class="a">→</div><div class="e">You can do it! / Go for it!</div>
+    </div>
+  </section>
+</div>
+
+<button id="who" type="button" hidden title="번호·이름 바꾸기"></button>
+<button id="fs" title="전체화면 (F)">⛶ 전체화면</button>
+<div id="bar">
+  <button class="nav" id="prev">◀ 이전</button>
+  <div id="dots"></div>
+  <button class="nav" id="next">다음 ▶</button>
+</div>
+
+<!-- 기체 모션 그래픽 -->
+<script>
+var gas = (function(){
+  var cv = document.getElementById('gasCanvas'), ctx = cv.getContext('2d');
+  var capBox = document.getElementById('gasCap');
+  var capT = document.getElementById('gasCapTitle'), capD = document.getElementById('gasCapDesc');
+  var chips = document.querySelectorAll('#gasChips span');
+  var barP = document.getElementById('barP'), barT = document.getElementById('barT');
+  var N = 64, parts = [], raf = null, last = 0;
+  var cw = 0, ch = 0, dpr = 1;
+  var G = {bx:0, by:0, bw:0, bh:0, r:6};
+  var st = {phase:0, t:0, frac:0.5, fracT:0.5, S:1, ST:1, temp:0, fade:1, fadeDir:0, pending:0,
+            divActive:false, divAnim:1, p:2};
+
+  function scatterMixed(maxu){
+    parts.forEach(function(p){ p.u = 0.03 + Math.random()*(maxu-0.06); p.v = 0.06 + Math.random()*0.88; p.side = 0; });
+  }
+  function scatterSplit(){
+    parts.forEach(function(p){
+      if (p.g === 0) { p.side = -1; p.u = 0.03 + Math.random()*0.44; }
+      else           { p.side =  1; p.u = 0.53 + Math.random()*0.44; }
+      p.v = 0.06 + Math.random()*0.88;
+    });
+  }
+
+  var PH = [
+    {title:'끊임없이 움직여요', desc:'기체 입자는 사방으로 쉬지 않고 날아다녀요', dur:6, reset:true,
+     setup:function(){ st.frac = st.fracT = 0.5; st.S = st.ST = 1; st.divActive = false; st.divAnim = 1; scatterMixed(0.5); }},
+    {title:'그릇을 가득 채워요', desc:'모양도 부피도 정해져 있지 않아서, 담긴 그릇 전체로 퍼져요', dur:6,
+     setup:function(){ st.fracT = 1; }},
+    {title:'누르면 압력이 커져요', desc:'부피가 줄면 입자가 벽에 더 자주 부딪혀서 압력이 올라가요', dur:7,
+     setup:function(){ st.fracT = 0.28; }},
+    {title:'뜨거우면 더 빨라져요', desc:'온도가 높아지면 입자가 더 빨리 움직이고, 압력도 더 커져요', dur:7,
+     setup:function(){ st.fracT = 0.6; st.ST = 2.4; }},
+    {title:'저절로 섞여요 (확산)', desc:'칸막이를 열면 두 기체가 서로 퍼져 나가며 골고루 섞여요', dur:9, reset:true,
+     setup:function(){ st.frac = st.fracT = 1; st.S = st.ST = 1; st.temp = 0; st.divActive = true; st.divAnim = 0; scatterSplit(); }}
+  ];
+
+  function initParts(){
+    parts = [];
+    for (var i = 0; i < N; i++){
+      var a = Math.random()*Math.PI*2;
+      parts.push({u:0.25, v:0.5, ax:Math.cos(a), ay:Math.sin(a), s:0.7 + Math.random()*0.6, g:i%2, side:0});
+    }
+  }
+
+  function setCaption(i){
+    capT.textContent = PH[i].title;
+    capD.textContent = PH[i].desc;
+    capBox.classList.remove('pop'); void capBox.offsetWidth; capBox.classList.add('pop');
+    for (var c = 0; c < chips.length; c++) chips[c].classList.toggle('on', c === i);
+  }
+
+  function enter(i){
+    st.phase = i; st.t = 0;
+    PH[i].setup();
+    setCaption(i);
+  }
+
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = cv.clientWidth; ch = cv.clientHeight;
+    if (!cw || !ch) return;
+    cv.width = Math.round(cw*dpr); cv.height = Math.round(ch*dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    G.bx = cw*0.025; G.bw = cw*0.9; G.by = ch*0.06; G.bh = ch*0.88; G.r = Math.max(4, ch*0.022);
+  }
+
+  function update(dt){
+    dt = Math.min(dt, 0.05);
+    // 단계 전환 (화면 전환이 필요한 단계는 잠깐 페이드)
+    if (st.fadeDir !== 0){
+      st.fade += st.fadeDir*dt/0.3;
+      if (st.fadeDir < 0 && st.fade <= 0){ st.fade = 0; enter(st.pending); st.fadeDir = 1; }
+      else if (st.fadeDir > 0 && st.fade >= 1){ st.fade = 1; st.fadeDir = 0; }
+    } else {
+      st.t += dt;
+      if (st.t > PH[st.phase].dur){
+        var nx = (st.phase + 1) % PH.length;
+        if (PH[nx].reset){ st.pending = nx; st.fadeDir = -1; } else enter(nx);
+      }
+    }
+    // 칸막이 열기
+    if (st.phase === 4 && st.divActive && st.t > 2.4) st.divActive = false;
+    if (!st.divActive && st.divAnim < 1) st.divAnim = Math.min(1, st.divAnim + dt/0.6);
+
+    // 부드러운 변화
+    st.frac += (st.fracT - st.frac)*Math.min(1, dt*1.1);
+    st.S    += (st.ST - st.S)*Math.min(1, dt*1.2);
+    st.temp  = Math.max(0, Math.min(1, (st.S - 1)/1.4));
+
+    var bw = G.bw, bh = G.bh, ru = G.r/bw, rv = G.r/bh, base = 0.26*bw;
+    for (var i = 0; i < parts.length; i++){
+      var p = parts[i], sp = base*p.s*st.S;
+      p.u += p.ax*sp*dt/bw; p.v += p.ay*sp*dt/bh;
+      var lo = ru, hi = st.frac - ru;
+      if (st.divActive){
+        if (p.side < 0) hi = Math.min(hi, 0.5 - ru - 0.01);
+        else if (p.side > 0) lo = Math.max(lo, 0.5 + ru + 0.01);
+      }
+      if (p.u < lo){ p.u = lo; p.ax = Math.abs(p.ax); }
+      else if (p.u > hi){ p.u = hi; p.ax = -Math.abs(p.ax); }
+      if (p.v < rv){ p.v = rv; p.ay = Math.abs(p.ay); }
+      else if (p.v > 1 - rv){ p.v = 1 - rv; p.ay = -Math.abs(p.ay); }
+    }
+
+    // 압력 ∝ (속력²)/부피, 온도 ∝ 속력
+    var pt = (st.S*st.S)/st.frac;
+    st.p += (pt - st.p)*Math.min(1, dt*4);
+    barP.style.height = Math.max(4, Math.min(100, st.p/11*100)) + '%';
+    barT.style.height = (12 + 88*st.temp) + '%';
+  }
+
+  function rr(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  function draw(){
+    if (!cw){ resize(); if (!cw) return; }
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.globalAlpha = Math.max(0, Math.min(1, st.fade));
+    var bx = G.bx, by = G.by, bw = G.bw, bh = G.bh, r = G.r;
+    var wx = bx + st.frac*bw;
+
+    // 기체가 차지한 공간
+    var g = ctx.createLinearGradient(bx, 0, wx, 0);
+    g.addColorStop(0, 'rgba(120,160,255,0.18)'); g.addColorStop(1, 'rgba(120,160,255,0.08)');
+    ctx.fillStyle = g; ctx.fillRect(bx, by, wx - bx, bh);
+    if (st.temp > 0.01){
+      ctx.fillStyle = 'rgba(255,90,60,' + (0.34*st.temp).toFixed(3) + ')';
+      ctx.fillRect(bx, by, wx - bx, bh);
+    }
+
+    // 실린더
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(bx + bw, by); ctx.lineTo(bx, by); ctx.lineTo(bx, by + bh); ctx.lineTo(bx + bw, by + bh); ctx.stroke();
+
+    // 피스톤
+    var pw = Math.max(10, cw*0.016);
+    ctx.fillStyle = '#ffc83d'; rr(wx, by - 4, pw, bh + 8, 6); ctx.fill();
+    ctx.strokeStyle = '#c9d2ff'; ctx.lineWidth = Math.max(6, ch*0.02);
+    ctx.beginPath(); ctx.moveTo(wx + pw, by + bh/2); ctx.lineTo(cw - ch*0.06, by + bh/2); ctx.stroke();
+    ctx.fillStyle = '#ffc83d'; rr(cw - ch*0.07, by + bh/2 - ch*0.09, ch*0.045, ch*0.18, 6); ctx.fill();
+
+    // 칸막이
+    if (st.divActive || st.divAnim < 1){
+      var h = st.divActive ? 1 : 1 - st.divAnim;
+      var dx = bx + 0.5*bw;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(dx, by); ctx.lineTo(dx, by + bh*h); ctx.stroke();
+    }
+
+    // 입자
+    var baseAlpha = ctx.globalAlpha;
+    for (var i = 0; i < parts.length; i++){
+      var p = parts[i], x = bx + p.u*bw, y = by + p.v*bh;
+      var col = p.g ? '#4be3b5' : '#ffc83d';
+      if (st.S > 1.25){
+        var L = r*2.4*(st.S - 1);
+        ctx.globalAlpha = baseAlpha*0.35; ctx.strokeStyle = col; ctx.lineWidth = r*1.3;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p.ax*L, y - p.ay*L); ctx.stroke();
+        ctx.globalAlpha = baseAlpha;
+      }
+      ctx.shadowColor = col; ctx.shadowBlur = r*1.6; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+
+  function loop(ts){
+    if (!last) last = ts;
+    var dt = (ts - last)/1000; last = ts;
+    update(dt); draw();
+    raf = requestAnimationFrame(loop);
+  }
+
+  function start(){
+    if (raf) return;
+    resize();
+    initParts();
+    st.fade = 1; st.fadeDir = 0; st.temp = 0; st.p = 2;
+    enter(0);
+    last = 0;
+    raf = requestAnimationFrame(loop);
+  }
+  function stop(){ if (raf){ cancelAnimationFrame(raf); raf = null; } }
+
+  return {start:start, stop:stop, resize:resize};
+})();
+</script>
+
+<!-- 슬라이드 · 입장 · 퀴즈 -->
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var gasIdx  = slides.indexOf(document.getElementById('gasSlide'));
+  var quizIdx = slides.indexOf(document.getElementById('quizSlide'));
+  var dotsBox = document.getElementById('dots');
+  var prev = document.getElementById('prev'), next = document.getElementById('next');
+  var grid = document.getElementById('grid');
+  var revealBtn = document.getElementById('revealBtn'), submitBtn = document.getElementById('submitBtn');
+  var statusEl = document.getElementById('quizStatus');
+  var qIns = Array.prototype.slice.call(document.querySelectorAll('.qin'));
+  var qCards = Array.prototype.slice.call(document.querySelectorAll('.qcard'));
+  var form = document.getElementById('entryForm'), inNo = document.getElementById('inNo'),
+      inName = document.getElementById('inName'), entryErr = document.getElementById('entryErr');
+  var who = document.getElementById('who');
+  var cur = 0;
+
+  /* ---------- 정답표 (소문자·기호 제거 후 비교) ---------- */
+  var KEY = [
+    ['cell phone', 'cellphone', 'mobile phone', 'mobile'],
+    ['laptop', 'laptop computer'],
+    ['selfie'],
+    ['window shopping'],
+    ['you can do it', 'go for it']
+  ];
+  function norm(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function isRight(i, a){ return KEY[i].indexOf(norm(a)) >= 0; }
+
+  /* ---------- 세션 저장 (새로고침해도 유지) ---------- */
+  function ssGet(k){ try { return JSON.parse(sessionStorage.getItem(k)); } catch(e){ return null; } }
+  function ssSet(k, v){ try { sessionStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+
+  var user = ssGet('kd_user'); if (!user || !user.no || !user.name) user = null;
+  var sub  = ssGet('kd_sub');  if (!sub || !sub.sid || !sub.answers) sub = null;
+
+  /* ---------- 하단 점 ---------- */
+  slides.forEach(function(){ var d = document.createElement('div'); d.className = 'dot'; dotsBox.appendChild(d); });
+  var dots = dotsBox.children;
+
+  /* ---------- 슬라이드 이동 ---------- */
+  function show(n){
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (!user && n > 0){ n = 0; nudge(); }
+    cur = n;
+    slides.forEach(function(s, i){
+      s.classList.toggle('active', i === cur);
+      s.classList.toggle('past', i < cur);
+      dots[i].classList.toggle('on', i === cur);
+    });
+    prev.disabled = cur === 0;
+    next.disabled = cur === slides.length - 1 || (cur === 0 && !user);
+    if (cur === 0){
+      fillEntry();
+      if (!user) setTimeout(function(){ if (cur === 0) inNo.focus(); }, 80);
+    }
+    if (cur === quizIdx) setReveal(false);
+    if (cur === gasIdx) gas.start();
+    else setTimeout(function(){ if (cur !== gasIdx) gas.stop(); }, 600);
+    try { location.hash = '#' + (cur + 1); } catch(e){}
+  }
+  function go(d){ show(cur + d); }
+
+  /* ---------- 입장 ---------- */
+  function fillEntry(){
+    if (user){ inNo.value = user.no; inName.value = user.name; }
+    entryErr.textContent = '';
+    document.getElementById('goBtn').textContent = user ? '다시 입장 🚪' : '입장하기 🚪';
+  }
+  function nudge(){
+    entryErr.textContent = '먼저 번호와 이름을 적고 입장해 주세요!';
+    form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+  }
+  function renderWho(){
+    if (user){ who.textContent = '🙋 ' + user.no + '번 ' + user.name; who.hidden = false; }
+    else who.hidden = true;
+  }
+  inNo.addEventListener('input', function(){ inNo.value = inNo.value.replace(/[^0-9]/g, ''); });
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var no = inNo.value.trim(), name = inName.value.trim().replace(/\s+/g, ' ');
+    if (!/^\d{1,6}$/.test(no)){ entryErr.textContent = '번호를 숫자로 적어 주세요.'; inNo.focus(); return; }
+    if (!name || name.length > 20){ entryErr.textContent = '이름을 1~20자로 적어 주세요.'; inName.focus(); return; }
+    if (user && (user.no !== no || user.name !== name)) resetQuiz();
+    user = {no: no, name: name};
+    ssSet('kd_user', user);
+    renderWho();
+    show(1);
+  });
+  who.addEventListener('click', function(e){ e.stopPropagation(); show(0); });
+
+  /* ---------- 퀴즈 ---------- */
+  function setStatus(text, kind){ statusEl.textContent = text; statusEl.className = kind || ''; }
+  var DEFAULT_MSG = '답을 5개 모두 쓰고 제출하면 정답을 볼 수 있어요';
+
+  function lockQuiz(on){
+    qIns.forEach(function(el){ el.readOnly = on; el.classList.toggle('locked', on); });
+  }
+  function applyMarks(){
+    qCards.forEach(function(card, i){
+      var ok = !!sub.marks[i];
+      card.classList.toggle('ok', ok); card.classList.toggle('no', !ok);
+      card.querySelector('.qmark').textContent = ok ? '⭕' : '❌';
+    });
+  }
+  function resetQuiz(){
+    sub = null; ssSet('kd_sub', null);
+    qIns.forEach(function(el){ el.value = ''; el.classList.remove('empty'); });
+    qCards.forEach(function(card){ card.classList.remove('ok', 'no'); card.querySelector('.qmark').textContent = ''; });
+    lockQuiz(false);
+    submitBtn.disabled = false; submitBtn.textContent = '답안 제출 📨';
+    revealBtn.disabled = true;
+    setReveal(false);
+  }
+  function setReveal(on){
+    grid.classList.toggle('revealed', on);
+    revealBtn.textContent = on ? '다시 가리기 🙈' : '정답 공개 🎉';
+    if (on && sub){
+      setStatus('5문제 중 ' + sub.score + '개 정답!' + (sub.score === 5 ? ' 🎉' : ''), 'ok');
+    } else if (sub && sub.done){
+      setStatus('제출 완료 ✅ 이제 정답을 확인해 봐요', 'ok');
+    } else if (!sub){
+      setStatus(DEFAULT_MSG, '');
+    }
+  }
+  function toggleReveal(){
+    if (revealBtn.disabled) return;
+    setReveal(!grid.classList.contains('revealed'));
+  }
+
+  // 구글 시트(Apps Script)로 전송. 응답을 못 읽으면 no-cors로 한 번 더 보내고,
+  // 같은 제출ID는 서버에서 중복으로 걸러져요.
+  function send(payload){
+    if (!SCRIPT_URL) return Promise.resolve({local: true});
+    var body = JSON.stringify(payload);
+    return fetch(SCRIPT_URL, {method: 'POST', body: body})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.ok) return j;
+        var err = new Error((j && j.error) || 'server'); err.server = true; throw err;
+      })
+      .catch(function(err){
+        if (err && err.server) throw err;
+        return fetch(SCRIPT_URL, {method: 'POST', body: body, mode: 'no-cors'}).then(function(){ return {assumed: true}; });
+      });
+  }
+
+  function submitQuiz(){
+    if (!user){ show(0); return; }
+    if (!sub){
+      var answers = qIns.map(function(el){ return el.value.trim(); });
+      var firstEmpty = -1;
+      qIns.forEach(function(el, i){
+        var empty = !answers[i];
+        el.classList.toggle('empty', empty);
+        if (empty && firstEmpty < 0) firstEmpty = i;
+      });
+      if (firstEmpty >= 0){ setStatus('빈칸이 있어요. 5개를 모두 써 주세요!', 'err'); qIns[firstEmpty].focus(); return; }
+      var marks = answers.map(function(a, i){ return isRight(i, a) ? 1 : 0; });
+      var score = marks.reduce(function(s, m){ return s + m; }, 0);
+      sub = {sid: uid(), answers: answers, marks: marks, score: score, done: false};
+      ssSet('kd_sub', sub);
+    }
+    lockQuiz(true); applyMarks();
+    submitBtn.disabled = true; setStatus('보내는 중…', '');
+    send({sid: sub.sid, no: user.no, name: user.name, answers: sub.answers, marks: sub.marks, score: sub.score})
+      .then(function(r){
+        sub.done = true; ssSet('kd_sub', sub);
+        submitBtn.textContent = '제출 완료 ✅';
+        revealBtn.disabled = false;
+        if (r && r.local) setStatus('제출 완료! (시트 주소가 설정되지 않아 시트에는 저장되지 않았어요)', 'err');
+        else setStatus('제출 완료 ✅ 이제 정답을 확인해 봐요', 'ok');
+      })
+      .catch(function(){
+        submitBtn.disabled = false; submitBtn.textContent = '다시 보내기 📨';
+        setStatus('전송에 실패했어요. 인터넷을 확인하고 다시 눌러 주세요.', 'err');
+      });
+  }
+
+  function restoreQuiz(){
+    if (!sub){ setStatus(DEFAULT_MSG, ''); revealBtn.disabled = true; return; }
+    qIns.forEach(function(el, i){ el.value = sub.answers[i] || ''; });
+    lockQuiz(true); applyMarks();
+    if (sub.done){
+      submitBtn.disabled = true; submitBtn.textContent = '제출 완료 ✅';
+      revealBtn.disabled = false;
+      setStatus('제출 완료 ✅ 이제 정답을 확인해 봐요', 'ok');
+    } else {
+      submitBtn.disabled = false; submitBtn.textContent = '다시 보내기 📨';
+      revealBtn.disabled = true;
+      setStatus('아직 전송이 확인되지 않았어요. "다시 보내기"를 눌러 주세요.', 'err');
+    }
+  }
+
+  submitBtn.addEventListener('click', function(e){ e.stopPropagation(); submitBtn.blur(); submitQuiz(); });
+  revealBtn.addEventListener('click', function(e){ e.stopPropagation(); revealBtn.blur(); toggleReveal(); });
+  prev.addEventListener('click', function(e){ e.stopPropagation(); prev.blur(); go(-1); });
+  next.addEventListener('click', function(e){ e.stopPropagation(); next.blur(); go(1); });
+
+  /* ---------- 화면 클릭 / 키보드 / 터치 ---------- */
+  document.getElementById('stage').addEventListener('click', function(e){
+    if (cur === 0 || cur === quizIdx) return;   // 입력 화면에서는 클릭으로 넘기지 않아요
+    go(e.clientX < innerWidth / 3 ? -1 : 1);
+  });
+
+  document.addEventListener('keydown', function(e){
+    var t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA'){      // 글자를 쓰는 중에는 단축키 끄기
+      if (t.classList.contains('qin') && e.key === 'Enter' && !e.isComposing){
+        e.preventDefault();
+        var i = qIns.indexOf(t);
+        if (i < qIns.length - 1) qIns[i + 1].focus(); else submitQuiz();
+      } else if (e.key === 'Escape') t.blur();
+      return;
+    }
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown') { go(1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { go(-1); e.preventDefault(); }
+    else if (k === ' ') {
+      e.preventDefault();
+      if (cur === quizIdx) toggleReveal(); else go(1);
+    }
+    else if (k === 'Enter') {
+      if (cur === quizIdx) { e.preventDefault(); toggleReveal(); } else if (cur !== 0) go(1);
+    }
+    else if (k === 'Home') show(user ? 1 : 0);
+    else if (k === 'End') show(slides.length - 1);
+    else if (k === 'f' || k === 'F') toggleFS();
+    else if (k === 'r' || k === 'R') show(user ? 1 : 0);
+  });
+
+  var sx = null;
+  document.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; }, {passive:true});
+  document.addEventListener('touchend', function(e){
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) > 60 && cur !== 0 && cur !== quizIdx) go(dx < 0 ? 1 : -1);
+  }, {passive:true});
+
+  function toggleFS(){
+    if (!document.fullscreenElement) { (document.documentElement.requestFullscreen || function(){}).call(document.documentElement); }
+    else { document.exitFullscreen(); }
+  }
+  document.getElementById('fs').addEventListener('click', function(e){ e.stopPropagation(); toggleFS(); });
+  window.addEventListener('resize', function(){ gas.resize(); });
+
+  /* ---------- 시작 ---------- */
+  renderWho();
+  restoreQuiz();
+  var start = parseInt((location.hash || '').replace('#', ''), 10);
+  show(isNaN(start) ? (user ? 1 : 0) : start - 1);
+})();
+</script>
+</body>
+</html>
